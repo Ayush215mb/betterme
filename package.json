@@ -6,7 +6,11 @@
         "dev:desktop": "pnpm --filter @betterme/desktop dev",
         "dev:tauri": "pnpm --filter @betterme/desktop tauri dev",
         "build:desktop": "pnpm --filter @betterme/desktop build",
-        "build:tauri": "pnpm --filter @betterme/desktop tauri build"
+        "build:tauri": "pnpm --filter @betterme/desktop tauri build",
+        "dev:sidecar": "swift run --package-path apps/macos-sidecar",
+        "build:sidecar": "swift build --package-path apps/macos-sidecar",
+        "build:sidecar:release": "swift build -c release --package-path apps/macos-sidecar",
+        "test:sidecar": "swift test --package-path apps/macos-sidecar"
     },
     "keywords": [],
     "author": "glevoidd",
