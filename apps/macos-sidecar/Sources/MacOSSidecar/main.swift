@@ -1,44 +1,74 @@
+import AppKit
+import CoreFoundation
+import Dispatch
 import Foundation
 
-func send(type: String) {
-    let response = ["type": type]
+let monitor = ApplicationMonitor()
 
-    guard
-        let data = try? JSONSerialization.data(
-            withJSONObject: response
-        )
-    else {
-        return
+// Notify Rust that the sidecar is ready.
+JSONLWriter.shared.send([
+    "type": "ready"
+])
+
+// Begin monitoring macOS applications.
+monitor.start()
+
+// Read Rust commands on a background queue.
+let inputQueue = DispatchQueue(
+    label: "com.betterme.sidecar.stdin",
+    qos: .utility
+)
+
+inputQueue.async {
+
+    inputLoop: while let line = readLine() {
+
+        guard
+            let data = line.data(using: .utf8),
+            let request = try? JSONSerialization.jsonObject(
+                with: data
+            ) as? [String: Any],
+            let action = request["action"] as? String
+        else {
+            JSONLWriter.shared.send([
+                "type": "invalid_request"
+            ])
+
+            continue
+        }
+
+        switch action {
+
+        case "ping":
+
+            JSONLWriter.shared.send([
+                "type": "pong"
+            ])
+
+        case "shutdown":
+
+            JSONLWriter.shared.send([
+                "type": "shutdown_ack"
+            ])
+
+            break inputLoop
+
+        default:
+
+            JSONLWriter.shared.send([
+                "type": "unknown_action"
+            ])
+        }
     }
 
-    FileHandle.standardOutput.write(data)
-    FileHandle.standardOutput.write(Data([0x0A]))
+    // Clean up on the main thread.
+    DispatchQueue.main.async {
+
+        monitor.stop()
+
+        CFRunLoopStop(CFRunLoopGetMain())
+    }
 }
 
-// Tell Rust that the Swift process has initialized.
-send(type: "ready")
-
-mainLoop: while let line = readLine() {
-    guard
-        let data = line.data(using: .utf8),
-        let request = try? JSONSerialization.jsonObject(
-            with: data
-        ) as? [String: Any],
-        let action = request["action"] as? String
-    else {
-        send(type: "invalid_request")
-        continue
-    }
-
-    switch action {
-    case "ping":
-        send(type: "pong")
-
-    case "shutdown":
-        send(type: "shutdown_ack")
-        break mainLoop
-
-    default:
-        send(type: "unknown_action")
-    }
-}
+// Keep the main thread available for NSWorkspace notifications.
+RunLoop.main.run()

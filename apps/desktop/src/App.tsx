@@ -32,28 +32,22 @@ async function stopSidecar() {
 
 function App() {
     useEffect(() => {
-        let unlisteners: Array<() => void> = [];
+        let unlisten: (() => void) | undefined;
         let disposed = false;
 
-        Promise.all([
-            listen<string>("sidecar-message", (event) => {
-                console.log("[Swift]", event.payload);
-            }),
-
-            listen<string>("sidecar-exited", (event) => {
-                console.log("[Rust]", event.payload);
-            }),
-        ]).then((listeners) => {
+        listen<string>("sidecar-message", (event) => {
+            console.log("[React received from Rust]", event.payload);
+        }).then((stopListening) => {
             if (disposed) {
-                listeners.forEach((unlisten) => unlisten());
+                stopListening();
             } else {
-                unlisteners = listeners;
+                unlisten = stopListening;
             }
         });
 
         return () => {
             disposed = true;
-            unlisteners.forEach((unlisten) => unlisten());
+            unlisten?.();
         };
     }, []);
 
